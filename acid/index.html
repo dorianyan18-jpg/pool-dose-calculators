@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acid Dose Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, engineering tool, calm
+   IDEA: a pool-test-kit card: tile water field with a live readout
+   PICTURE: the dose chart with this pool's line and point, plus a big live result
+   COLOUR and TYPE: pool aqua + deep water blue, Red Hat Display/Text
+   LAYOUT: controls column + result, chart full width under it */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1622);--panel:light-dark(#eef8f9,#11222f);
+--ink:light-dark(#0d1b26,#e9f2f5);--ink2:light-dark(#4d5f6b,#9fb3bd);
+--line:light-dark(#d5e3e7,#24394a);--acc:light-dark(#0a7f8c,#3fc6cf);
+--band:light-dark(#0b3a55,#071d2c);--grid:light-dark(#e6eef0,#1d3140);
+--shade:light-dark(rgba(0,184,148,.10),rgba(0,184,148,.13))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.top{background:var(--band);color:#e9f6f8}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:800 clamp(28px,4vw,44px)/1.05 "Red Hat Display",sans-serif;margin:0 0 8px;text-wrap:balance}
+.sub{color:#a9cbd4;margin:0;max-width:70ch}
+.lang{float:right;display:flex;gap:4px}
+.lang button{font:500 14px "Red Hat Text";min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #3d6a80;background:transparent;color:#e9f6f8;cursor:pointer}
+.lang button[aria-pressed=true]{background:#e9f6f8;color:#0b3a55}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:start}
+.ctl{display:grid;gap:18px}
+label{display:block;font-weight:500;margin-bottom:4px}
+.row{display:flex;gap:12px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--acc);height:44px}
+input[type=number],select{font:16px "Red Hat Text",system-ui,sans-serif;width:110px;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+select{width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.unit{color:var(--ink2);white-space:nowrap;flex:none;min-width:44px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{font:14px "Red Hat Text",system-ui,sans-serif;min-height:34px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.res{background:var(--panel);border-radius:16px;padding:clamp(18px,3vw,28px)}
+.big{font:800 clamp(44px,8vw,76px)/1 "Red Hat Display",sans-serif;color:var(--acc);white-space:nowrap}
+.big small{font-size:.4em;font-weight:600;color:var(--ink2)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.kv dt{color:var(--ink2)}.kv dd{margin:0;text-align:right;font-weight:500;white-space:nowrap}
+.ok{font:600 20px "Red Hat Display",system-ui,sans-serif;color:var(--acc);margin-top:6px}
+.note{font-size:13px;color:var(--ink2);margin-top:12px}
+.fig{position:relative;min-height:400px;margin-top:8px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:10px;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:18px;height:3px;border-radius:2px;display:inline-block}
+h2{font:600 22px/1.2 "Red Hat Display",system-ui,sans-serif;margin:0 0 4px}
+code{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.fig{min-height:320px}}
+@media(prefers-reduced-motion:no-preference){.big{transition:color .2s}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1 data-t="title"></h1>
+  <p class="sub" data-t="sub"></p>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <div class="grid">
+    <div class="ctl">
+      <div>
+        <label for="vol" data-t="vol"></label>
+        <div class="row"><input type="range" id="volR" min="500" max="40000" step="500" aria-label="volume slider"><input type="number" id="vol" min="100" max="100000" step="100"><span class="unit">gal</span></div>
+        <div class="chips" id="volChips"></div>
+      </div>
+      <div>
+        <label for="ph" data-t="ph"></label>
+        <div class="row"><input type="range" id="phR" min="7" max="8.4" step="0.05" aria-label="pH slider"><input type="number" id="ph" min="6.8" max="9" step="0.05"><span class="unit">pH</span></div>
+      </div>
+      <div>
+        <label for="tgt" data-t="tgt"></label>
+        <div class="row"><input type="range" id="tgtR" min="7.2" max="7.8" step="0.1" aria-label="target slider"><input type="number" id="tgt" min="7.2" max="7.8" step="0.1"><span class="unit">pH</span></div>
+      </div>
+      <div>
+        <label for="ta" data-t="ta"></label>
+        <div class="row"><input type="range" id="taR" min="20" max="150" step="5" aria-label="TA slider"><input type="number" id="ta" min="10" max="250" step="5"><span class="unit">ppm</span></div>
+      </div>
+      <div>
+        <label for="conc" data-t="conc"></label>
+        <select id="conc"></select>
+      </div>
+      <div>
+        <label for="flow" data-t="flow"></label>
+        <div class="row"><input type="number" id="flow" min="0" step="1" placeholder="—" style="width:100%"><span class="unit">mL/min</span></div>
+      </div>
+    </div>
+
+    <div class="res" aria-live="polite">
+      <div data-t="need" style="color:var(--ink2)"></div>
+      <div class="big" id="dose"></div>
+      <div class="ok" id="okMsg" hidden data-t="ok"></div>
+      <dl class="kv">
+        <dt data-t="first"></dt><dd id="first"></dd>
+        <dt data-t="liters"></dt><dd id="liters"></dd>
+        <dt data-t="oz"></dt><dd id="oz"></dd>
+        <dt data-t="run"></dt><dd id="run"></dd>
+      </dl>
+      <p class="note" data-t="ideal"></p>
+    </div>
+  </div>
+
+  <section style="margin-top:clamp(28px,4vw,48px)">
+    <h2 data-t="chartT"></h2>
+    <div class="fig"><svg id="ch" role="img" aria-label="chlorine dose chart"></svg></div>
+    <div class="legend" id="leg"></div>
+    <p class="note"><code>mL = (TA ÷ 50,000) × gallons × 3.785 × (1 − r(target) ÷ r(pH)) ÷ (0.01 × strength% ÷ 31.45)</code><br>r(pH) is the share of the carbonate buffer that can still absorb acid, from K1 = 10^−6.35 and K2 = 10^−10.33. The page also counts water’s own H⁺ and OH⁻, so it matches the static chart.</p>
+  </section>
+</div></main>
+
+<script>
+{
+const L={title:"Pool acid dose calculator",sub:"Enter pool volume and current pH to see how much muriatic acid brings pH down to target.",vol:"Pool volume",ph:"Current pH",tgt:"Target pH",ta:"Total alkalinity (TA)",conc:"Muriatic acid strength",flow:"Dosing pump flow (optional)",need:"Acid needed",ok:"At or below target, no acid needed",first:"Suggested first dose (75%)",liters:"In liters",oz:"In fluid ounces",run:"Pump run time",ideal:"Estimate from carbonate chemistry only; ignores CYA and borate buffering, so real doses may be higher. Dose 75% first, circulate 30–60 min, re-test, then top up. Never dose acid and chlorine at the same time.",chartT:"Acid dose by pool volume",cur:"This pool",cdc:"CDC range pH 7.2–7.8",target:"Target",xl:"Starting pH",yl:"Muriatic acid needed (mL)",noflow:"Enter flow to see"};
+const VOLS=[2500,5000,10000,15000,20000,25000,30000];
+const COL=["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2"];
+const CONCS=[31.45,29,20,14.5];
+const K1=10**-6.35,K2=10**-10.33,KW=1e-14;
+const $=id=>document.getElementById(id);
+let st={vol:10000,ph:7.8,tgt:7.5,ta:50,conc:31.45,flow:""};
+try{Object.assign(st,JSON.parse(localStorage.getItem("acid-calc")||"{}"))}catch(e){}
+const fmt=(n,d=0)=>n.toLocaleString("en-US",{maximumFractionDigits:d,minimumFractionDigits:d});
+const fr=h=>(h*K1+2*K1*K2)/(h*h+h*K1+K1*K2);
+function dose(pH,gal){
+  if(pH<=st.tgt)return 0;
+  const h0=10**-pH,alk0=st.ta/50000;
+  const CT=(alk0-KW/h0+h0)/fr(h0);
+  const ht=10**-st.tgt,alkt=CT*fr(ht)+KW/ht-ht;
+  return Math.max(0,alk0-alkt)*gal*3.78541/(0.01*st.conc/31.45);
+}
+function text(){
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=L[e.dataset.t]);
+  $("conc").innerHTML=CONCS.map(c=>`<option value="${c}">${c}% hydrochloric acid${c===31.45?" (standard)":c===14.5?" (low-fume)":""}</option>`).join("");
+  $("conc").value=String(st.conc);
+}
+function sync(){
+  $("vol").value=st.vol;$("volR").value=Math.min(40000,st.vol);
+  $("ph").value=st.ph;$("phR").value=Math.min(8.4,Math.max(7,st.ph));
+  $("tgt").value=st.tgt;$("tgtR").value=st.tgt;
+  $("ta").value=st.ta;$("taR").value=Math.min(150,Math.max(20,st.ta));
+  $("flow").value=st.flow;
+}
+function calc(){
+  const d=dose(st.ph,st.vol);
+  $("dose").innerHTML=`${fmt(d)} <small>mL</small>`;
+  $("okMsg").hidden=d>0;
+  $("first").textContent=fmt(d*.75)+" mL";
+  $("liters").textContent=fmt(d/1000,2)+" L";
+  $("oz").textContent=fmt(d/29.5735,1)+" fl oz";
+  const f=parseFloat(st.flow);
+  if(f>0){const m=d/f;$("run").textContent=m<1?fmt(m*60)+" s":fmt(m,1)+" min"}
+  else $("run").textContent=L.noflow;
+  try{localStorage.setItem("acid-calc",JSON.stringify(st))}catch(e){}
+  draw();
+}
+const s=$("ch");
+function draw(){
+  const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const narrow=W<520,m={l:narrow?48:64,r:16,t:16,b:narrow?40:48};
+  const x0=7.0,x1=8.4;
+  const ymaxRaw=Math.max(...[...VOLS,st.vol].map(v=>dose(x1,v)),1);
+  const step=[20,25,50,100,200,250,500,1000,2000,2500,5000].find(k=>ymaxRaw/k<=6)||10000;
+  const ymax=Math.ceil(ymaxRaw*1.05/step)*step;
+  const x=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),y=v=>H-m.b-v/ymax*(H-m.t-m.b);
+  let g=`<rect x="${x(7.2)}" y="${m.t}" width="${x(7.8)-x(7.2)}" height="${H-m.t-m.b}" fill="var(--shade)"/>`;
+  for(let v=0;v<=ymax;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--ink2)">${fmt(v)}</text>`;
+  const tstep=narrow?0.2:0.1;
+  for(let v=x0;v<=x1+1e-9;v+=tstep)g+=`<text x="${x(v)}" y="${H-m.b+18}" text-anchor="middle" font-size="12" fill="var(--ink2)">${v.toFixed(1)}</text>`;
+  if(!narrow)g+=`<text x="${x(7.2)+6}" y="${m.t+16}" font-size="12" fill="var(--ink2)">${L.cdc}</text>`;
+  const N=120,path=v=>{let p="";for(let i=0;i<=N;i++){const ph=x0+(x1-x0)*i/N;p+=(i?"L":"M")+x(ph).toFixed(1)+","+y(dose(ph,v)).toFixed(1)}return p};
+  VOLS.forEach((v,i)=>g+=`<path d="${path(v)}" fill="none" stroke="${COL[i]}" stroke-width="2" stroke-linejoin="round" opacity=".55"/>`);
+  g+=`<line x1="${x(st.tgt)}" x2="${x(st.tgt)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-dasharray="6 4" stroke-width="1.5"/>`;
+  g+=`<text x="${x(st.tgt)-6}" y="${m.t+(H-m.t-m.b)*.45}" text-anchor="end" font-size="12" fill="var(--ink)">${L.target} ${st.tgt.toFixed(1)}</text>`;
+  g+=`<path d="${path(st.vol)}" fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>`;
+  const fx=Math.min(x1,Math.max(x0,st.ph)),py=y(dose(fx,st.vol)),px=x(fx);
+  g+=`<line x1="${px}" x2="${px}" y1="${py}" y2="${H-m.b}" stroke="var(--acc)" stroke-width="1.5" stroke-dasharray="2 3"/>`;
+  g+=`<circle cx="${px}" cy="${py}" r="7" fill="var(--acc)" stroke="var(--bg)" stroke-width="2.5"/>`;
+  const right=px>W*.7;
+  g+=`<text x="${px+(right?-12:12)}" y="${Math.max(m.t+30,py-10)}" text-anchor="${right?"end":"start"}" font-size="14" font-weight="600" fill="var(--acc)">${fmt(dose(st.ph,st.vol))} mL</text>`;
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" text-anchor="middle" font-size="13" fill="var(--ink2)">${L.xl}</text>`;
+  if(!narrow)g+=`<text transform="translate(14 ${(m.t+H-m.b)/2}) rotate(-90)" text-anchor="middle" font-size="13" fill="var(--ink2)">${L.yl}</text>`;
+  g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${H-m.b}" y2="${H-m.b}" stroke="var(--ink2)"/>`;
+  s.innerHTML=g;
+  $("leg").innerHTML=`<span><i style="background:var(--ink);height:4px"></i>${L.cur} (${fmt(st.vol)} gal)</span>`+VOLS.map((v,i)=>`<span><i style="background:${COL[i]}"></i>${fmt(v)} gal</span>`).join("");
+}
+const ro=new ResizeObserver(draw);ro.observe(s);
+const num=(v,lo,hi,d)=>{v=parseFloat(v);return isNaN(v)?d:Math.min(hi,Math.max(lo,v))};
+$("volR").oninput=e=>{st.vol=+e.target.value;sync();calc()};
+$("vol").onchange=e=>{st.vol=num(e.target.value,100,100000,10000);sync();calc()};
+$("phR").oninput=e=>{st.ph=+e.target.value;sync();calc()};
+$("ph").onchange=e=>{st.ph=num(e.target.value,6.8,9,7.8);sync();calc()};
+$("tgtR").oninput=e=>{st.tgt=+e.target.value;sync();calc()};
+$("tgt").onchange=e=>{st.tgt=num(e.target.value,7.2,7.8,7.5);sync();calc()};
+$("taR").oninput=e=>{st.ta=+e.target.value;sync();calc()};
+$("ta").onchange=e=>{st.ta=num(e.target.value,10,250,50);sync();calc()};
+$("conc").onchange=e=>{st.conc=+e.target.value;calc()};
+$("flow").oninput=e=>{st.flow=e.target.value;calc()};
+$("volChips").innerHTML=VOLS.map(v=>`<button type="button" data-v="${v}">${fmt(v)}</button>`).join("");
+$("volChips").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(v){st.vol=+v;sync();calc()}};
+text();sync();calc();
+}
+</script>
+</body>
+</html>
